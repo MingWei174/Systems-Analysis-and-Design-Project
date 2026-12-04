@@ -1,10 +1,13 @@
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.FlowLayout;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -14,10 +17,12 @@ import model.Group;
 import model.Member;
 import service.ExpenseService;
 import ui.AddExpensePage;
+import ui.Theme;
 
 /** 程式進入點：載入範例資料（底稿第六節），顯示群組畫面。 */
 public class Main {
     static final String GROUP_ID = "G1";
+    static final String GROUP_NAME = "Taiwan Trip";
 
     public static void main(String[] args) {
         // 待組內決定（第 4 項）：範例資料目前寫死在這裡；測試帳號密碼也要寫進安裝說明 13.4
@@ -28,36 +33,59 @@ public class Main {
                 new Member("M4", "David", "david", "1234"),
                 new Member("M5", "Eve", "eve", "1234"),
                 new Member("M6", "Frank", "frank", "1234"));
-        ExpenseService expenseService = new ExpenseService(List.of(new Group(GROUP_ID, "Taiwan Trip", members)));
-        SwingUtilities.invokeLater(() -> createGroupWindow(expenseService).setVisible(true));
+        ExpenseService expenseService = new ExpenseService(List.of(new Group(GROUP_ID, GROUP_NAME, members)));
+        SwingUtilities.invokeLater(() -> {
+            Theme.install();
+            createGroupWindow(expenseService).setVisible(true);
+        });
     }
 
     // shortcut: 群組畫面先寫在 Main，命名清單沒有這個類別；若 D 要畫進 Class Diagram 再抽成 GroupPage
     static JFrame createGroupWindow(ExpenseService expenseService) {
-        JFrame frame = new JFrame("團體分帳系統 - Taiwan Trip");
+        JFrame frame = new JFrame("團體分帳系統 Group Expense Splitting System");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
-        String names = expenseService.getGroupMembers(GROUP_ID).stream()
-                .map(Member::getName).collect(Collectors.joining("、"));
-        JLabel membersLabel = new JLabel("成員：" + names);
-        membersLabel.setBorder(BorderFactory.createEmptyBorder(12, 12, 0, 12));
+        JPanel card = Theme.card();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.add(left(Theme.muted("團體分帳系統")));
+        card.add(left(Theme.title(GROUP_NAME)));
+        card.add(Box.createVerticalStrut(16));
+
+        List<Member> members = expenseService.getGroupMembers(GROUP_ID);
+        card.add(left(Theme.fieldLabel("群組成員（" + members.size() + " 位）")));
+        JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 6));
+        chips.setBackground(Theme.CARD);
+        for (Member member : members) {
+            JLabel chip = new JLabel(member.getName());
+            Theme.paintBox(chip, Theme.TEXT, Theme.BACKGROUND);
+            chip.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
+            chips.add(chip);
+        }
+        card.add(left(chips));
+        card.add(Box.createVerticalStrut(16));
 
         // UC-01 step 2：在群組畫面按「新增費用」
         // 待組內決定（登入）：之後在這裡加 step 1 的登入檢查，未登入時導到登入頁（1a1）
-        JButton addButton = new JButton("新增費用");
+        JButton addButton = Theme.primaryButton("＋ 新增費用");
         addButton.setName("addExpense");
         addButton.addActionListener(e -> {
             AddExpensePage page = new AddExpensePage(frame, expenseService, GROUP_ID);
             page.showExpenseForm(expenseService.getGroupMembers(GROUP_ID)); // step 3
             page.setVisible(true);
         });
+        card.add(left(addButton));
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 12));
-        buttons.add(addButton);
-        frame.add(membersLabel, BorderLayout.NORTH);
-        frame.add(buttons, BorderLayout.CENTER);
+        JPanel root = new JPanel(new BorderLayout());
+        root.setBorder(BorderFactory.createEmptyBorder(32, 32, 32, 32));
+        root.add(card, BorderLayout.CENTER);
+        frame.setContentPane(root);
         frame.pack();
         frame.setLocationRelativeTo(null);
         return frame;
+    }
+
+    private static <T extends JComponent> T left(T component) {
+        component.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return component;
     }
 }

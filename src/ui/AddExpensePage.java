@@ -4,6 +4,9 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.FlowLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.awt.Window;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -40,17 +43,17 @@ public class AddExpensePage extends JDialog {
     private final ExpenseService expenseService;
     private final String groupId;
 
-    private final JTextField titleField = new JTextField(16);
-    private final JTextField totalAmountField = new JTextField(8);
+    private final JTextField titleField = new JTextField(18);
+    private final JTextField totalAmountField = new JTextField(10);
     private final JComboBox<Object> payerBox = new JComboBox<>();
     private final Map<Member, JCheckBox> participantBoxes = new LinkedHashMap<>();
     private final Map<Member, JTextField> exactAmountFields = new LinkedHashMap<>();
     private final JRadioButton equalButton = new JRadioButton("平分");
     private final JRadioButton exactButton = new JRadioButton("指定金額");
-    private final JLabel previewLabel = new JLabel(" ");
-    private final JLabel allocationLabel = new JLabel(" ");
-    private final JLabel messageLabel = new JLabel(" ");
-    private final JButton saveButton = new JButton("儲存");
+    private final JLabel previewLabel = new JLabel();
+    private final JLabel allocationLabel = new JLabel();
+    private final JLabel messageLabel = new JLabel();
+    private final JButton saveButton = Theme.primaryButton("儲存");
 
     public AddExpensePage(Window owner, ExpenseService expenseService, String groupId) {
         super(owner, "新增費用", ModalityType.APPLICATION_MODAL);
@@ -60,80 +63,107 @@ public class AddExpensePage extends JDialog {
 
     /** UC-01 step 3：顯示新增費用畫面；分攤成員預設全選，付款人預設「請選擇」，分攤方式預設不選。 */
     public void showExpenseForm(List<Member> members) {
-        JPanel form = new JPanel();
-        form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
-        form.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        JPanel card = Theme.card();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.add(left(Theme.title("新增費用")));
+        card.add(left(Theme.muted("記下一筆代墊的費用，系統會算出每個人要付給付款人多少錢")));
+        card.add(Box.createVerticalStrut(16));
+
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setBackground(Theme.CARD);
+        form.setAlignmentX(Component.LEFT_ALIGNMENT);
+        int row = 0;
 
         // step 4
-        form.add(row(new JLabel("費用名稱"), named(titleField, "title"),
-                new JLabel("總金額"), named(totalAmountField, "totalAmount")));
+        addRow(form, row++, "費用名稱", named(titleField, "title"));
+        addRow(form, row++, "總金額", flow(named(totalAmountField, "totalAmount"), Theme.muted("元")));
 
         // step 5
+        payerBox.setBackground(Theme.CARD);
         payerBox.addItem(CHOOSE);
         members.forEach(payerBox::addItem);
-        form.add(row(new JLabel("付款人"), named(payerBox, "payer")));
+        addRow(form, row++, "付款人", named(payerBox, "payer"));
 
-        // step 6 與 7B-2：每位成員一列，勾選框旁邊是指定金額輸入欄
-        JButton toggleAll = named(new JButton("全選／取消全選"), "toggleAll");
-        form.add(row(new JLabel("分攤成員"), toggleAll));
+        // step 6 與 7B-2：每位成員一列，勾選框右邊是指定金額輸入欄
+        JButton toggleAll = named(Theme.secondaryButton("全選／取消全選"), "toggleAll");
+        JPanel memberList = new JPanel(new GridBagLayout());
+        memberList.setBackground(Theme.CARD);
+        memberList.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Theme.BORDER), BorderFactory.createEmptyBorder(4, 8, 4, 8)));
+        int memberRow = 0;
         for (Member member : members) {
             JCheckBox box = named(new JCheckBox(member.getName(), true), "participant." + member.getName());
-            JTextField amount = named(new JTextField(6), "amount." + member.getName());
+            JTextField amount = named(new JTextField(7), "amount." + member.getName());
             participantBoxes.put(member, box);
             exactAmountFields.put(member, amount);
             box.addActionListener(e -> refresh());
             onChange(amount);
-            form.add(row(Box.createHorizontalStrut(20), box, amount));
+            memberList.add(box, cell(0, memberRow, 1));
+            memberList.add(amount, cell(1, memberRow++, 0));
         }
         toggleAll.addActionListener(e -> {
             boolean allChecked = participantBoxes.values().stream().allMatch(JCheckBox::isSelected);
             participantBoxes.values().forEach(b -> b.setSelected(!allChecked));
             refresh();
         });
+        JPanel participants = new JPanel(new BorderLayout(0, 6));
+        participants.setBackground(Theme.CARD);
+        participants.add(flow(toggleAll), BorderLayout.NORTH);
+        participants.add(memberList, BorderLayout.CENTER);
+        addRow(form, row++, "分攤成員", participants);
 
         // step 7
         ButtonGroup splitGroup = new ButtonGroup();
         splitGroup.add(equalButton);
         splitGroup.add(exactButton);
-        named(equalButton, "equal");
-        named(exactButton, "exact");
         equalButton.addActionListener(e -> refresh());
         exactButton.addActionListener(e -> refresh());
-        form.add(row(new JLabel("分攤方式"), equalButton, exactButton));
-        messageLabel.setForeground(Color.RED);
-        for (JLabel label : List.of(named(previewLabel, "preview"), named(allocationLabel, "allocation"),
+        addRow(form, row, "分攤方式", flow(named(equalButton, "equal"), named(exactButton, "exact")));
+        card.add(form);
+
+        for (JLabel box : List.of(named(previewLabel, "preview"), named(allocationLabel, "allocation"),
                 named(messageLabel, "message"))) {
-            label.setAlignmentX(Component.LEFT_ALIGNMENT);
-            label.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
-            form.add(label);
+            card.add(Box.createVerticalStrut(10));
+            card.add(left(box));
         }
+        Theme.paintBox(previewLabel, Theme.TEXT, Theme.INFO_BG);
+        Theme.paintBox(allocationLabel, Theme.TEXT, Theme.INFO_BG);
 
         // step 8
-        JButton closeButton = named(new JButton("關閉"), "close");
+        JButton closeButton = named(Theme.secondaryButton("關閉"), "close");
         closeButton.addActionListener(e -> dispose());
         named(saveButton, "save").addActionListener(e -> save());
-        form.add(row(saveButton, closeButton));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        buttons.setBackground(Theme.CARD);
+        buttons.add(closeButton);
+        buttons.add(saveButton);
+        card.add(Box.createVerticalStrut(16));
+        card.add(left(buttons));
 
         payerBox.addActionListener(e -> refresh());
         onChange(totalAmountField);
 
-        getContentPane().add(form, BorderLayout.CENTER);
+        JPanel root = new JPanel(new BorderLayout());
+        root.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        root.add(card, BorderLayout.CENTER);
+        setContentPane(root);
+        setMessage(null, null, null);
         refresh();
-        pack();
         setLocationRelativeTo(getOwner());
     }
 
     /** UC-01 step 7A-2：顯示每人應分攤金額預覽；map 為空時不顯示。 */
     public void showSharePreview(Map<Member, Integer> shareAmounts) {
-        previewLabel.setText(shareAmounts.isEmpty() ? " " : "預覽：" + formatShares(shareAmounts));
+        previewLabel.setText("每人應分攤：" + formatShares(shareAmounts));
+        previewLabel.setVisible(!shareAmounts.isEmpty());
     }
 
     /** UC-01 step 12：顯示新增成功與分攤結果，列出每位成員應付給付款人的金額。 */
     public void showSplitResult(Expense expense) {
         Member payer = expense.getPayer();
-        StringBuilder html = new StringBuilder("<html>新增成功：")
-                .append(expense.getTitle()).append(" ").append(expense.getTotalAmount())
-                .append(" 元，付款人 ").append(payer.getName());
+        StringBuilder html = new StringBuilder("<html><b>新增成功：")
+                .append(escape(expense.getTitle())).append(" ").append(expense.getTotalAmount())
+                .append(" 元，付款人 ").append(payer.getName()).append("</b>");
         int debtTotal = 0;
         for (Debt debt : expense.getDebts()) {
             debtTotal += debt.getAmount();
@@ -145,9 +175,9 @@ public class AddExpensePage extends JDialog {
             html.append("<br>").append(payer.getName()).append(" 自行負擔 ")
                 .append(expense.getTotalAmount() - debtTotal).append(" 元");
         }
-        messageLabel.setForeground(new Color(0, 128, 0));
-        messageLabel.setText(html.append("</html>").toString());
+        setMessage(html.append("</html>").toString(), Theme.SUCCESS, Theme.SUCCESS_BG);
         saveButton.setEnabled(false); // 費用儲存後不能編輯，避免重複儲存
+        saveButton.setBackground(Theme.MUTED);
         pack();
     }
 
@@ -159,14 +189,13 @@ public class AddExpensePage extends JDialog {
             field.setEnabled(participantBoxes.get(member).isSelected());
         });
 
-        previewLabel.setVisible(equalButton.isSelected());
+        showSharePreview(Map.of());
         if (equalButton.isSelected()) {
             try {
                 showSharePreview(expenseService.previewEqualSplit(totalAmountField.getText(), participants, selectedPayer()));
-                clearMessageIf("金額太小，無法平分，請改用指定金額");
+                if ("金額太小，無法平分，請改用指定金額".equals(messageLabel.getText())) setMessage(null, null, null);
             } catch (IllegalArgumentException e) {
-                showSharePreview(Map.of());
-                showMessage(e.getMessage()); // 7A-2a1
+                setMessage(e.getMessage(), Theme.ERROR, Theme.ERROR_BG); // 7A-2a1
             }
         }
 
@@ -194,7 +223,8 @@ public class AddExpensePage extends JDialog {
                     totalAmountField.getText(), checkedParticipants(), splitType, exactAmountTexts);
             showSplitResult(expense);
         } catch (IllegalArgumentException e) {
-            showMessage(e.getMessage());
+            setMessage(e.getMessage(), Theme.ERROR, Theme.ERROR_BG);
+            pack();
         }
     }
 
@@ -209,20 +239,25 @@ public class AddExpensePage extends JDialog {
         return selected instanceof Member ? (Member) selected : null;
     }
 
-    private void showMessage(String message) {
-        messageLabel.setForeground(Color.RED);
-        messageLabel.setText(message);
-        pack();
-    }
-
-    private void clearMessageIf(String message) {
-        if (message.equals(messageLabel.getText())) messageLabel.setText(" ");
+    /** text 為 null 時隱藏訊息框。 */
+    private void setMessage(String text, Color foreground, Color background) {
+        messageLabel.setVisible(text != null);
+        if (text == null) {
+            messageLabel.setText("");
+            return;
+        }
+        messageLabel.setText(text);
+        Theme.paintBox(messageLabel, foreground, background);
     }
 
     private static String formatShares(Map<Member, Integer> shareAmounts) {
         StringJoiner joiner = new StringJoiner("、");
-        shareAmounts.forEach((member, amount) -> joiner.add(member.getName() + " " + amount));
+        shareAmounts.forEach((member, amount) -> joiner.add(member.getName() + " " + amount + " 元"));
         return joiner.toString();
+    }
+
+    private static String escape(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private static Integer parseOrNull(String text) {
@@ -246,11 +281,39 @@ public class AddExpensePage extends JDialog {
         });
     }
 
-    private static JPanel row(Component... components) {
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        row.setAlignmentX(Component.LEFT_ALIGNMENT);
-        for (Component c : components) row.add(c);
-        return row;
+    private static void addRow(JPanel form, int row, String label, JComponent field) {
+        GridBagConstraints labelCell = cell(0, row, 0);
+        labelCell.anchor = GridBagConstraints.NORTHWEST;
+        labelCell.insets = new Insets(10, 0, 6, 16);
+        form.add(Theme.fieldLabel(label), labelCell);
+        form.add(field, cell(1, row, 1));
+    }
+
+    private static GridBagConstraints cell(int x, int y, double weightX) {
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridx = x;
+        c.gridy = y;
+        c.weightx = weightX;
+        c.anchor = GridBagConstraints.WEST;
+        c.insets = new Insets(4, 0, 4, 8);
+        return c;
+    }
+
+    /** 橫向排列且左緣對齊（FlowLayout 會在最左邊多留空隙）。 */
+    private static JPanel flow(JComponent... components) {
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.X_AXIS));
+        panel.setBackground(Theme.CARD);
+        for (int i = 0; i < components.length; i++) {
+            if (i > 0) panel.add(Box.createHorizontalStrut(10));
+            panel.add(components[i]);
+        }
+        return panel;
+    }
+
+    private static <T extends JComponent> T left(T component) {
+        component.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return component;
     }
 
     /** 元件名稱供自動化操作與測試使用。 */
