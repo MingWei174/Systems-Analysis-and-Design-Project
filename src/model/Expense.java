@@ -15,7 +15,7 @@ public class Expense {
     private final List<Member> participants;
     private final SplitType splitType;
     private final LocalDateTime createdAt;
-    // 待 D 確認角色名：Expense 1 —— 1..* Debt
+    // Expense 1 —— 1..* Debt（組合）
     private final List<Debt> debts = new ArrayList<>();
 
     public Expense(String expenseId, String title, int totalAmount, Member payer,
@@ -29,11 +29,11 @@ public class Expense {
         this.createdAt = LocalDateTime.now();
     }
 
-    /** UC-01 step 10：為付款人以外的每位分攤成員建立一筆 UNPAID 欠款。 */
-    public void createDebts(Map<Member, Integer> shareAmounts) {
+    /** UC-01 step 10：依每人應分攤金額，為付款人以外的每位分攤成員建立一筆 UNPAID 欠款（跳過付款人）。 */
+    public void createDebts(Map<Member, Integer> shares) {
         for (Member participant : participants) {
             if (participant != payer) {
-                debts.add(new Debt(this, participant, payer, shareAmounts.get(participant)));
+                debts.add(new Debt(this, participant, payer, shares.get(participant)));
             }
         }
     }

@@ -17,6 +17,7 @@ import model.Group;
 import model.Member;
 import service.ExpenseService;
 import ui.AddExpensePage;
+import ui.LoginPage;
 import ui.Theme;
 
 /** 程式進入點：載入範例資料（底稿第六節），顯示群組畫面。 */
@@ -24,8 +25,11 @@ public class Main {
     static final String GROUP_ID = "G1";
     static final String GROUP_NAME = "Taiwan Trip";
 
+    // 目前登入的成員；依底稿，登入狀態放在程式中，不畫進 UML
+    static Member loggedInMember;
+
     public static void main(String[] args) {
-        // 待組內決定（第 4 項）：範例資料目前寫死在這裡；測試帳號密碼也要寫進安裝說明 13.4
+        // 範例資料（底稿第六節）；測試帳號 alice～frank，密碼皆為 1234，要寫進安裝說明 13.4
         List<Member> members = List.of(
                 new Member("M1", "Alice", "alice", "1234"),
                 new Member("M2", "Bob", "bob", "1234"),
@@ -40,7 +44,7 @@ public class Main {
         });
     }
 
-    // shortcut: 群組畫面先寫在 Main，命名清單沒有這個類別；若 D 要畫進 Class Diagram 再抽成 GroupPage
+    // 群組畫面只有一個「新增費用」按鈕（step 2），命名清單沒有這個類別，所以寫在 Main、不畫進 UML
     static JFrame createGroupWindow(ExpenseService expenseService) {
         JFrame frame = new JFrame("團體分帳系統 Group Expense Splitting System");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -64,16 +68,28 @@ public class Main {
         card.add(left(chips));
         card.add(Box.createVerticalStrut(16));
 
+        JLabel loginStatus = Theme.muted("尚未登入");
+        loginStatus.setName("loginStatus");
+
         // UC-01 step 2：在群組畫面按「新增費用」
-        // 待組內決定（登入）：之後在這裡加 step 1 的登入檢查，未登入時導到登入頁（1a1）
         JButton addButton = Theme.primaryButton("＋ 新增費用");
         addButton.setName("addExpense");
         addButton.addActionListener(e -> {
-            AddExpensePage page = new AddExpensePage(frame, expenseService, GROUP_ID);
-            page.showExpenseForm(expenseService.getGroupMembers(GROUP_ID)); // step 3
+            // step 1：確認使用者已登入；1a1 未登入時導到登入頁面，登入成功後回到步驟 2（停在群組畫面）
+            if (loggedInMember == null) {
+                LoginPage loginPage = new LoginPage(frame, members);
+                loginPage.setVisible(true);
+                loggedInMember = loginPage.getLoggedInMember();
+                if (loggedInMember != null) loginStatus.setText("已登入：" + loggedInMember.getName());
+                return;
+            }
+            AddExpensePage page = new AddExpensePage(frame, expenseService);
+            page.showExpenseForm(GROUP_ID); // step 3
             page.setVisible(true);
         });
         card.add(left(addButton));
+        card.add(Box.createVerticalStrut(8));
+        card.add(left(loginStatus));
 
         JPanel root = new JPanel(new BorderLayout());
         root.setBorder(BorderFactory.createEmptyBorder(32, 32, 32, 32));

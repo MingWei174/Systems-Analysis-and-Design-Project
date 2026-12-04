@@ -35,13 +35,16 @@ import model.Expense;
 import model.Member;
 import model.SplitType;
 import service.ExpenseService;
+import service.ValidationException;
 
 /** 新增費用畫面（boundary）：成員新增分帳費用的畫面。 */
 public class AddExpensePage extends JDialog {
     private static final String CHOOSE = "請選擇";
+    private static final String TOO_SMALL_SHOWN = "金額太小，無法平分，請改用指定金額";
 
+    // AddExpensePage → ExpenseService
     private final ExpenseService expenseService;
-    private final String groupId;
+    private String groupId;
 
     private final JTextField titleField = new JTextField(18);
     private final JTextField totalAmountField = new JTextField(10);
@@ -55,14 +58,16 @@ public class AddExpensePage extends JDialog {
     private final JLabel messageLabel = new JLabel();
     private final JButton saveButton = Theme.primaryButton("儲存");
 
-    public AddExpensePage(Window owner, ExpenseService expenseService, String groupId) {
+    public AddExpensePage(Window owner, ExpenseService expenseService) {
         super(owner, "新增費用", ModalityType.APPLICATION_MODAL);
         this.expenseService = expenseService;
-        this.groupId = groupId;
     }
 
     /** UC-01 step 3：顯示新增費用畫面；分攤成員預設全選，付款人預設「請選擇」，分攤方式預設不選。 */
-    public void showExpenseForm(List<Member> members) {
+    public void showExpenseForm(String groupId) {
+        this.groupId = groupId;
+        List<Member> members = expenseService.getGroupMembers(groupId);
+
         JPanel card = Theme.card();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.add(left(Theme.title("新增費用")));
@@ -84,7 +89,7 @@ public class AddExpensePage extends JDialog {
         members.forEach(payerBox::addItem);
         addRow(form, row++, "付款人", named(payerBox, "payer"));
 
-        // step 6 與 7B-2：每位成員一列，勾選框右邊是指定金額輸入欄
+        // step 6；每位成員右邊的金額輸入欄在 7B-2 才顯示
         JButton toggleAll = named(Theme.secondaryButton("全選／取消全選"), "toggleAll");
         JPanel memberList = new JPanel(new GridBagLayout());
         memberList.setBackground(Theme.CARD);
@@ -97,9 +102,9 @@ public class AddExpensePage extends JDialog {
             participantBoxes.put(member, box);
             exactAmountFields.put(member, amount);
             box.addActionListener(e -> refresh());
-            onChange(amount);
-            memberList.add(box, cell(0, memberRow, 1));
-            memberList.add(amount, cell(1, memberRow++, 0));
+            onChange(amount, this::updateAllocatedAmount);
+            memberList.add(box, cell(0, memberRow, 0));
+            memberList.add(amount, cell(1, memberRow++, 1));
         }
         toggleAll.addActionListener(e -> {
             boolean allChecked = participantBoxes.values().stream().allMatch(JCheckBox::isSelected);
@@ -129,7 +134,7 @@ public class AddExpensePage extends JDialog {
         Theme.paintBox(previewLabel, Theme.TEXT, Theme.INFO_BG);
         Theme.paintBox(allocationLabel, Theme.TEXT, Theme.INFO_BG);
 
-        // step 8
+        // step 8：儲存按鈕不會因為錯誤訊息被停用（9a11 要能在 7A-2a1 之後仍按儲存）
         JButton closeButton = named(Theme.secondaryButton("關閉"), "close");
         closeButton.addActionListener(e -> dispose());
         named(saveButton, "save").addActionListener(e -> save());
@@ -141,21 +146,49 @@ public class AddExpensePage extends JDialog {
         card.add(left(buttons));
 
         payerBox.addActionListener(e -> refresh());
-        onChange(totalAmountField);
+        onChange(totalAmountField, this::refresh);
 
         JPanel root = new JPanel(new BorderLayout());
         root.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
         root.add(card, BorderLayout.CENTER);
         setContentPane(root);
-        setMessage(null, null, null);
+        hideMessage();
         refresh();
         setLocationRelativeTo(getOwner());
     }
 
-    /** UC-01 step 7A-2：顯示每人應分攤金額預覽；map 為空時不顯示。 */
-    public void showSharePreview(Map<Member, Integer> shareAmounts) {
-        previewLabel.setText("每人應分攤：" + formatShares(shareAmounts));
-        previewLabel.setVisible(!shareAmounts.isEmpty());
+    /** UC-01 step 7A-2：顯示每人應分攤金額預覽；shares 為空時不顯示。 */
+    public void showSharePreview(Map<Member, Integer> shares) {
+        previewLabel.setText("每人應分攤：" + formatShares(shares));
+        previewLabel.setVisible(!shares.isEmpty());
+    }
+
+    /** UC-01 step 7B-2：為每位勾選的分攤成員顯示金額輸入欄，沒勾選的隱藏。 */
+    public void showAmountFields(List<Member> participants) {
+        exactAmountFields.forEach((member, field) -> field.setVisible(participants.contains(member)));
+        allocationLabel.setVisible(true);
+        updateAllocatedAmount();
+    }
+
+    /** UC-01 step 7B-4：即時更新已分配金額與剩餘金額。 */
+    public void updateAllocatedAmount() {
+        int allocatedAmount = 0;
+        for (Member member : checkedParticipants()) {
+            allocatedAmount += parseOrZero(exactAmountFields.get(member).getText());
+        }
+        Integer totalAmount = parseOrNull(totalAmountField.getText());
+        String text = "已分配 " + allocatedAmount + " 元";
+        if (totalAmount != null) {
+            int remainingAmount = totalAmount - allocatedAmount;
+            text += "，剩餘 " + remainingAmount + " 元";
+        }
+        allocationLabel.setText(text);
+        pack();
+    }
+
+    /** 顯示 ValidationException 的錯誤訊息，已填的資料保留。 */
+    public void showErrorMessage(String message) {
+        showMessage(message, Theme.ERROR, Theme.ERROR_BG);
     }
 
     /** UC-01 step 12：顯示新增成功與分攤結果，列出每位成員應付給付款人的金額。 */
@@ -175,55 +208,47 @@ public class AddExpensePage extends JDialog {
             html.append("<br>").append(payer.getName()).append(" 自行負擔 ")
                 .append(expense.getTotalAmount() - debtTotal).append(" 元");
         }
-        setMessage(html.append("</html>").toString(), Theme.SUCCESS, Theme.SUCCESS_BG);
-        saveButton.setEnabled(false); // 費用儲存後不能編輯，避免重複儲存
+        showMessage(html.append("</html>").toString(), Theme.SUCCESS, Theme.SUCCESS_BG);
+        saveButton.setEnabled(false); // 儲存成功後才停用，避免同一筆費用存兩次（費用儲存後不能編輯）
         saveButton.setBackground(Theme.MUTED);
         pack();
     }
 
-    /** 7A-2 預覽與 7B-4 即時更新已分配／剩餘金額。 */
+    /** 分攤方式、總金額、付款人或分攤成員改變時，重新顯示 7A-2 預覽或 7B-2 金額輸入欄。 */
     private void refresh() {
         List<Member> participants = checkedParticipants();
-        exactAmountFields.forEach((member, field) -> {
-            field.setVisible(exactButton.isSelected());
-            field.setEnabled(participantBoxes.get(member).isSelected());
-        });
-
         showSharePreview(Map.of());
+        if (TOO_SMALL_SHOWN.equals(messageLabel.getText())) hideMessage();
+
         if (equalButton.isSelected()) {
             try {
-                showSharePreview(expenseService.previewEqualSplit(totalAmountField.getText(), participants, selectedPayer()));
-                if ("金額太小，無法平分，請改用指定金額".equals(messageLabel.getText())) setMessage(null, null, null);
-            } catch (IllegalArgumentException e) {
-                setMessage(e.getMessage(), Theme.ERROR, Theme.ERROR_BG); // 7A-2a1
+                showSharePreview(expenseService.previewEqualSplit(totalAmountField.getText(), selectedPayer(), participants));
+            } catch (ValidationException e) {
+                showErrorMessage(e.getMessage()); // 7A-2a1
             }
         }
 
-        allocationLabel.setVisible(exactButton.isSelected());
         if (exactButton.isSelected()) {
-            int allocated = 0;
-            for (Member member : participants) {
-                allocated += parseOrZero(exactAmountFields.get(member).getText());
-            }
-            Integer total = parseOrNull(totalAmountField.getText());
-            allocationLabel.setText("已分配 " + allocated + " 元"
-                    + (total == null ? "" : "，剩餘 " + (total - allocated) + " 元"));
+            showAmountFields(participants);
+        } else {
+            exactAmountFields.values().forEach(field -> field.setVisible(false));
+            allocationLabel.setVisible(false);
         }
         pack();
     }
 
     /** UC-01 steps 8–12：交給 ExpenseService 驗證並儲存；失敗時顯示訊息，已填的資料保留。 */
     private void save() {
-        Map<Member, String> exactAmountTexts = new LinkedHashMap<>();
-        exactAmountFields.forEach((member, field) -> exactAmountTexts.put(member, field.getText()));
+        Map<Member, String> exactAmountInputs = new LinkedHashMap<>();
+        exactAmountFields.forEach((member, field) -> exactAmountInputs.put(member, field.getText()));
         SplitType splitType = equalButton.isSelected() ? SplitType.EQUAL
                 : exactButton.isSelected() ? SplitType.EXACT_AMOUNT : null;
         try {
-            Expense expense = expenseService.addSharedExpense(groupId, titleField.getText(), selectedPayer(),
-                    totalAmountField.getText(), checkedParticipants(), splitType, exactAmountTexts);
+            Expense expense = expenseService.addSharedExpense(groupId, titleField.getText(),
+                    totalAmountField.getText(), selectedPayer(), checkedParticipants(), splitType, exactAmountInputs);
             showSplitResult(expense);
-        } catch (IllegalArgumentException e) {
-            setMessage(e.getMessage(), Theme.ERROR, Theme.ERROR_BG);
+        } catch (ValidationException e) {
+            showErrorMessage(e.getMessage()); // 9a1–9a11
             pack();
         }
     }
@@ -231,7 +256,7 @@ public class AddExpensePage extends JDialog {
     private List<Member> checkedParticipants() {
         List<Member> checked = new ArrayList<>();
         participantBoxes.forEach((member, box) -> { if (box.isSelected()) checked.add(member); });
-        return checked; // 依分攤成員清單順序，7A-2 的尾數規則需要
+        return checked; // 順序與群組成員清單相同，7A-2 的尾數規則需要
     }
 
     private Member selectedPayer() {
@@ -239,20 +264,20 @@ public class AddExpensePage extends JDialog {
         return selected instanceof Member ? (Member) selected : null;
     }
 
-    /** text 為 null 時隱藏訊息框。 */
-    private void setMessage(String text, Color foreground, Color background) {
-        messageLabel.setVisible(text != null);
-        if (text == null) {
-            messageLabel.setText("");
-            return;
-        }
+    private void showMessage(String text, Color foreground, Color background) {
         messageLabel.setText(text);
         Theme.paintBox(messageLabel, foreground, background);
+        messageLabel.setVisible(true);
     }
 
-    private static String formatShares(Map<Member, Integer> shareAmounts) {
+    private void hideMessage() {
+        messageLabel.setText("");
+        messageLabel.setVisible(false);
+    }
+
+    private static String formatShares(Map<Member, Integer> shares) {
         StringJoiner joiner = new StringJoiner("、");
-        shareAmounts.forEach((member, amount) -> joiner.add(member.getName() + " " + amount + " 元"));
+        shares.forEach((member, amount) -> joiner.add(member.getName() + " " + amount + " 元"));
         return joiner.toString();
     }
 
@@ -273,11 +298,11 @@ public class AddExpensePage extends JDialog {
         return value == null ? 0 : value; // 7B-4 只是即時顯示，非整數先不算，儲存時由 9a10 擋下
     }
 
-    private void onChange(JTextField field) {
+    private static void onChange(JTextField field, Runnable action) {
         field.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) { refresh(); }
-            public void removeUpdate(DocumentEvent e) { refresh(); }
-            public void changedUpdate(DocumentEvent e) { refresh(); }
+            public void insertUpdate(DocumentEvent e) { action.run(); }
+            public void removeUpdate(DocumentEvent e) { action.run(); }
+            public void changedUpdate(DocumentEvent e) { action.run(); }
         });
     }
 

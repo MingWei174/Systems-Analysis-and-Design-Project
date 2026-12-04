@@ -15,7 +15,7 @@ public class Group {
     private final String groupId;
     private final String groupName;
     private final List<Member> members;
-    // 待 D 確認角色名：Group 1 —— 0..* Expense
+    // Group 1 —— 0..* Expense
     private final List<Expense> expenses = new ArrayList<>();
 
     public Group(String groupId, String groupName, List<Member> members) {
@@ -29,7 +29,7 @@ public class Group {
     /**
      * UC-01 step 11：收錄費用，並把費用與欠款寫入檔案。
      * 先寫檔再加入清單，寫檔失敗時記憶體與檔案不會不一致。
-     * shortcut: 只寫不讀的 CSV（每筆欠款一列），組內決定要讀回時再改。
+     * 寫入 data/expenses.csv，每筆欠款一列，只寫入、不讀回（底稿第三節）。
      */
     public void addExpense(Expense expense) {
         StringBuilder lines = new StringBuilder();
