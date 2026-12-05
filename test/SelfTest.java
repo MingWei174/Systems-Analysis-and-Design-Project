@@ -8,7 +8,7 @@ import model.Group;
 import model.Member;
 import service.ExpenseService;
 
-/** 依底稿「範例資料」測試：正常範例 N1–N3、每個例外、Debt 狀態轉換。尾數由付款人吸收。 */
+/** 依底稿「範例資料」測試：正常範例 N1、N3、每個例外、Debt 狀態轉換。尾數由付款人吸收，付款人強制加入分攤。 */
 public class SelfTest {
     static final Member ALICE = new Member("M1", "Alice", "alice", "1234");
     static final Member BOB = new Member("M2", "Bob", "bob", "1234");
@@ -31,16 +31,15 @@ public class SelfTest {
         checkDebts(n1, "Bob->Alice 333", "Carol->Alice 333");
         check(service.calculateEqualShares(1000, ALICE, List.of(ALICE, BOB, CAROL)).get(ALICE) == 334, "N1 Alice 334");
 
-        // N2：Hotel 1000，Alice 付款但不參與，Bob、Carol、David 各 333，少收的 1 元由 Alice 吸收
-        Expense n2 = add("Hotel", ALICE, "1000", List.of(BOB, CAROL, DAVID), Expense.EQUAL, Map.of());
-        checkDebts(n2, "Bob->Alice 333", "Carol->Alice 333", "David->Alice 333");
+        // 付款人強制加入分攤：6 人平分 1000，每人 166，Alice 吸收尾數負擔 170
+        check(service.calculateEqualShares(1000, ALICE, ALL).get(ALICE) == 170, "6 人平分 Alice 170");
 
         // N3：Taxi 900，Bob 付款，指定金額 Bob 300、David 350、Eve 250
         Expense n3 = add("Taxi", BOB, "900", List.of(BOB, DAVID, EVE), Expense.EXACT_AMOUNT,
                 exact("300", "350", "250"));
         checkDebts(n3, "David->Bob 350", "Eve->Bob 250");
-        check(n1.getExpenseId().equals("E001") && n3.getExpenseId().equals("E003"), "expenseId 依序編號");
-        check(group.getExpenses().size() == 3, "Group 記憶體清單收錄 3 筆費用");
+        check(n1.getExpenseId().equals("E001") && n3.getExpenseId().equals("E002"), "expenseId 依序編號");
+        check(group.getExpenses().size() == 2, "Group 記憶體清單收錄 2 筆費用");
 
         // 例外（其餘欄位同 N1）
         List<Member> n1People = List.of(ALICE, BOB, CAROL);

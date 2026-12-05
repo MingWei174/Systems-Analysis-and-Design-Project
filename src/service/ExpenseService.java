@@ -67,7 +67,7 @@ public class ExpenseService {
 
     /**
      * 平分的尾數規則：每人分攤總金額除以人數、無條件捨去，尾數由付款人吸收。
-     * 付款人有參與時，付款人自己負擔「總金額減掉其他人」；沒參與時，少收的尾數就是付款人吸收的部分。
+     * 付款人一定在 participants 裡（畫面強制勾選），負擔「總金額減掉其他人」。
      */
     public Map<Member, Integer> calculateEqualShares(int totalAmount, Member payer, List<Member> participants) {
         int share = totalAmount / participants.size();
@@ -75,9 +75,7 @@ public class ExpenseService {
         for (Member participant : participants) {
             shares.put(participant, share);
         }
-        if (shares.containsKey(payer)) {
-            shares.put(payer, totalAmount - share * (participants.size() - 1));
-        }
+        shares.put(payer, totalAmount - share * (participants.size() - 1));
         return shares;
     }
 

@@ -79,6 +79,7 @@ public class AddExpensePage extends JDialog {
         payerBox.setBackground(Theme.CARD);
         payerBox.addItem(CHOOSE);
         members.forEach(payerBox::addItem);
+        payerBox.addActionListener(e -> refresh());
         addRow(form, row++, "付款人", named(payerBox, "payer"));
 
         // step 6；每位成員右邊的金額欄，選「指定金額」時才能輸入（7B）
@@ -168,10 +169,17 @@ public class AddExpensePage extends JDialog {
         pack();
     }
 
-    /** 分攤方式或分攤成員改變時：只有選「指定金額」且有勾選的成員，金額欄才能輸入。 */
+    /**
+     * 付款人、分攤方式或分攤成員改變時：付款人強制加入分攤（勾選且不能取消）；
+     * 只有選「指定金額」且有勾選的成員，金額欄才能輸入。
+     */
     private void refresh() {
-        participantBoxes.forEach((member, box) ->
-                exactAmountFields.get(member).setEnabled(exactButton.isSelected() && box.isSelected()));
+        Member payer = selectedPayer();
+        participantBoxes.forEach((member, box) -> {
+            if (member == payer) box.setSelected(true);
+            box.setEnabled(member != payer);
+            exactAmountFields.get(member).setEnabled(exactButton.isSelected() && box.isSelected());
+        });
         pack();
     }
 
