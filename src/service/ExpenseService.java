@@ -1,5 +1,6 @@
 package service;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,14 +14,13 @@ import model.Member;
  * 畫面先呼叫 validateExpense()，回傳錯誤訊息時以 showErrorMessage() 顯示；沒有錯誤才呼叫 addSharedExpense()。
  */
 public class ExpenseService {
-    // ExpenseService 1 —— * Group：Service 保存所有群組，依 groupId 取得
-    private final Map<String, Group> groups = new LinkedHashMap<>();
-    private int nextExpenseNumber = 1;
+    // ExpenseService 1 —— 0..* Group：保存系統中所有群組，依 groupId 找到群組
+    private final List<Group> groups;
+    // 下一筆費用的流水號，用來產生 expenseId（E001、E002……）
+    private int nextExpenseNo = 1;
 
     public ExpenseService(List<Group> groups) {
-        for (Group group : groups) {
-            this.groups.put(group.getGroupId(), group);
-        }
+        this.groups = new ArrayList<>(groups);
     }
 
     /** UC-01 step 3：依群組 ID 取得成員清單。 */
@@ -29,7 +29,7 @@ public class ExpenseService {
     }
 
     /**
-     * UC-01 step 9：依付款人 → 費用名稱 → 總金額 → 分攤成員（9a1）→ 金額太小（9a11）的順序檢查，
+     * UC-01 step 9：依付款人 → 費用名稱 → 總金額 → 分攤成員（9a1）→ 金額太小（9a2）的順序檢查，
      * 回傳第一個錯誤的訊息；全部正確時回傳 null。
      * 總金額以使用者輸入的原始文字傳入，才能分辨「空白」與「不是整數」。
      */
@@ -44,7 +44,7 @@ public class ExpenseService {
             return "請至少勾選一位付款人以外的分攤成員";                              // 9a1
         }
         // 每人分到的金額無條件捨去後是 0 元
-        if (totalAmount < participants.size()) return "金額太小，無法平分，請調高總金額"; // 9a11
+        if (totalAmount < participants.size()) return "金額太小，無法平分，請調高總金額"; // 9a2
         return null;
     }
 
@@ -72,18 +72,19 @@ public class ExpenseService {
         Map<Member, Integer> shares = calculateEqualShares(totalAmount, payer, participants);
 
         Group group = findGroup(groupId);
-        Expense expense = new Expense(String.format("E%03d", nextExpenseNumber), title.trim(), totalAmount,
+        Expense expense = new Expense(String.format("E%03d", nextExpenseNo), title.trim(), totalAmount,
                 payer, participants); // «create»
         expense.createDebts(shares);   // step 10
         group.addExpense(expense);     // step 11
-        nextExpenseNumber++;
+        nextExpenseNo++;
         return expense;
     }
 
     private Group findGroup(String groupId) {
-        Group group = groups.get(groupId);
-        if (group == null) throw new IllegalArgumentException("Unknown group: " + groupId); // 程式錯誤，不是使用者輸入錯誤
-        return group;
+        for (Group group : groups) {
+            if (group.getGroupId().equals(groupId)) return group;
+        }
+        throw new IllegalArgumentException("Unknown group: " + groupId); // 程式錯誤，不是使用者輸入錯誤
     }
 
     /** 回傳整數；空白、小數或非數字回傳 null。 */

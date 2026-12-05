@@ -174,7 +174,7 @@ public class AddExpensePage extends JDialog {
 
         String errorMessage = expenseService.validateExpense(title, totalAmount, payer, participants);
         if (errorMessage != null) {
-            showErrorMessage(errorMessage); // 9a1、9a11
+            showErrorMessage(errorMessage); // 9a1、9a2
             pack();
             return;
         }

@@ -6,7 +6,7 @@ import model.Group;
 import model.Member;
 import service.ExpenseService;
 
-/** 依底稿測試：平分（無條件捨去、付款人吸收尾數）、例外 9a1／9a11、Debt 狀態轉換。 */
+/** 依底稿測試：平分（無條件捨去、付款人吸收尾數）、例外 9a1／9a2、Debt 狀態轉換。 */
 public class SelfTest {
     static final Member ALICE = new Member("M1", "Alice", "alice", "1234");
     static final Member BOB = new Member("M2", "Bob", "bob", "1234");
@@ -49,9 +49,9 @@ public class SelfTest {
         expectError("總金額必須大於 0", "Dinner", ALICE, "0", n1People);
         expectError("請至少勾選一位付款人以外的分攤成員", "Dinner", ALICE, "1000", List.of(ALICE));
 
-        // 9a11：總金額小於分攤人數（含付款人）
+        // 9a2：總金額小於分攤人數（含付款人）
         expectError("金額太小，無法平分，請調高總金額", "Snack", ALICE, "5", ALL);
-        check(service.validateExpense("Snack", "6", ALICE, ALL) == null, "9a11 邊界：6 元 6 人可以平分");
+        check(service.validateExpense("Snack", "6", ALICE, ALL) == null, "9a2 邊界：6 元 6 人可以平分");
         check(group.getExpenses().size() == 3, "例外不會產生費用");
 
         // 檢查順序：同時有多個錯誤時只報第一個（付款人先於名稱）
