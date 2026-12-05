@@ -8,18 +8,22 @@ import java.util.Map;
 
 /** 費用：一筆由某位成員代墊、要分攤的支出。 */
 public class Expense {
+    // 分攤方式（splitType 的值）
+    public static final String EQUAL = "EQUAL";
+    public static final String EXACT_AMOUNT = "EXACT_AMOUNT";
+
     private final String expenseId;
     private final String title;
     private final int totalAmount;
     private final Member payer;
     private final List<Member> participants;
-    private final SplitType splitType;
+    private final String splitType; // EQUAL 或 EXACT_AMOUNT
     private final LocalDateTime createdAt;
     // Expense 1 —— 1..* Debt（組合）
     private final List<Debt> debts = new ArrayList<>();
 
     public Expense(String expenseId, String title, int totalAmount, Member payer,
-                   List<Member> participants, SplitType splitType) {
+                   List<Member> participants, String splitType) {
         this.expenseId = expenseId;
         this.title = title;
         this.totalAmount = totalAmount;
@@ -43,7 +47,7 @@ public class Expense {
     public int getTotalAmount() { return totalAmount; }
     public Member getPayer() { return payer; }
     public List<Member> getParticipants() { return participants; }
-    public SplitType getSplitType() { return splitType; }
+    public String getSplitType() { return splitType; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public List<Debt> getDebts() { return Collections.unmodifiableList(debts); }
 }
