@@ -16,7 +16,6 @@ import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
-import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -24,7 +23,6 @@ import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JRadioButton;
 import javax.swing.JTextField;
 
 import model.Debt;
@@ -44,9 +42,6 @@ public class AddExpensePage extends JDialog {
     private final JTextField totalAmountField = new JTextField(10);
     private final JComboBox<Object> payerBox = new JComboBox<>();
     private final Map<Member, JCheckBox> participantBoxes = new LinkedHashMap<>();
-    private final Map<Member, JTextField> exactAmountFields = new LinkedHashMap<>();
-    private final JRadioButton equalButton = new JRadioButton("平分");
-    private final JRadioButton exactButton = new JRadioButton("指定金額");
     private final JLabel messageLabel = new JLabel();
     private final JButton saveButton = Theme.primaryButton("儲存");
 
@@ -55,7 +50,7 @@ public class AddExpensePage extends JDialog {
         this.expenseService = expenseService;
     }
 
-    /** UC-01 step 3：顯示新增費用畫面；分攤成員預設全選，付款人預設「請選擇」，分攤方式預設不選。 */
+    /** UC-01 step 3：顯示新增費用畫面；分攤成員預設全選，付款人預設「請選擇」。 */
     public void showExpenseForm(String groupId) {
         this.groupId = groupId;
         List<Member> members = expenseService.getGroupMembers(groupId);
@@ -82,7 +77,7 @@ public class AddExpensePage extends JDialog {
         payerBox.addActionListener(e -> refresh());
         addRow(form, row++, "付款人", named(payerBox, "payer"));
 
-        // step 6；每位成員右邊的金額欄，選「指定金額」時才能輸入（7B）
+        // step 6：付款人固定勾選、不能取消
         JButton toggleAll = named(Theme.secondaryButton("全選／取消全選"), "toggleAll");
         JPanel memberList = new JPanel(new GridBagLayout());
         memberList.setBackground(Theme.CARD);
@@ -91,12 +86,8 @@ public class AddExpensePage extends JDialog {
         int memberRow = 0;
         for (Member member : members) {
             JCheckBox box = named(new JCheckBox(member.getName(), true), "participant." + member.getName());
-            JTextField amount = named(new JTextField(7), "amount." + member.getName());
             participantBoxes.put(member, box);
-            exactAmountFields.put(member, amount);
-            box.addActionListener(e -> refresh());
-            memberList.add(box, cell(0, memberRow, 0));
-            memberList.add(amount, cell(1, memberRow++, 1));
+            memberList.add(box, cell(0, memberRow++, 1));
         }
         toggleAll.addActionListener(e -> {
             boolean allChecked = participantBoxes.values().stream().allMatch(JCheckBox::isSelected);
@@ -109,13 +100,8 @@ public class AddExpensePage extends JDialog {
         participants.add(memberList, BorderLayout.CENTER);
         addRow(form, row++, "分攤成員", participants);
 
-        // step 7
-        ButtonGroup splitGroup = new ButtonGroup();
-        splitGroup.add(equalButton);
-        splitGroup.add(exactButton);
-        equalButton.addActionListener(e -> refresh());
-        exactButton.addActionListener(e -> refresh());
-        addRow(form, row, "分攤方式", flow(named(equalButton, "equal"), named(exactButton, "exact")));
+        // step 7：系統直接採用平分，不需選擇分攤方式
+        addRow(form, row, "分攤方式", Theme.muted("平分（每人金額無條件捨去，尾數由付款人吸收）"));
         card.add(form);
 
         card.add(Box.createVerticalStrut(10));
@@ -169,40 +155,30 @@ public class AddExpensePage extends JDialog {
         pack();
     }
 
-    /**
-     * 付款人、分攤方式或分攤成員改變時：付款人強制加入分攤（勾選且不能取消）；
-     * 只有選「指定金額」且有勾選的成員，金額欄才能輸入。
-     */
+    /** 付款人或分攤成員改變時：付款人強制加入分攤（勾選且不能取消）。 */
     private void refresh() {
         Member payer = selectedPayer();
         participantBoxes.forEach((member, box) -> {
             if (member == payer) box.setSelected(true);
             box.setEnabled(member != payer);
-            exactAmountFields.get(member).setEnabled(exactButton.isSelected() && box.isSelected());
         });
         pack();
     }
 
     /** UC-01 steps 8–12：先驗證（step 9），有錯誤就顯示訊息、已填的資料保留；沒有錯誤才儲存。 */
     private void save() {
-        Map<Member, String> exactAmountInputs = new LinkedHashMap<>();
-        exactAmountFields.forEach((member, field) -> exactAmountInputs.put(member, field.getText()));
-        String splitType = equalButton.isSelected() ? Expense.EQUAL
-                : exactButton.isSelected() ? Expense.EXACT_AMOUNT : null;
         String title = titleField.getText();
         String totalAmount = totalAmountField.getText();
         Member payer = selectedPayer();
         List<Member> participants = checkedParticipants();
 
-        String errorMessage = expenseService.validateExpense(title, totalAmount, payer, participants,
-                splitType, exactAmountInputs);
+        String errorMessage = expenseService.validateExpense(title, totalAmount, payer, participants);
         if (errorMessage != null) {
-            showErrorMessage(errorMessage); // 9a1–9a11
+            showErrorMessage(errorMessage); // 9a1、9a11
             pack();
             return;
         }
-        Expense expense = expenseService.addSharedExpense(groupId, title, totalAmount, payer, participants,
-                splitType, exactAmountInputs);
+        Expense expense = expenseService.addSharedExpense(groupId, title, totalAmount, payer, participants);
         showSplitResult(expense);
     }
 

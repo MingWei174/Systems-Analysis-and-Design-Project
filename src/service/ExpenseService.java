@@ -29,39 +29,22 @@ public class ExpenseService {
     }
 
     /**
-     * UC-01 step 9：依 9a1 → 9a2 → 9a3 → 9a9 → 9a7 → 9a5 → 9a4 → 9a11（平分）或 9a6 → 9a10 → 9a8（指定金額）
-     * 的順序檢查，回傳第一個錯誤的訊息；全部正確時回傳 null。
-     * 金額以使用者輸入的原始文字傳入，才能分辨「空白」與「不是整數」。
+     * UC-01 step 9：依付款人 → 費用名稱 → 總金額 → 分攤成員（9a1）→ 金額太小（9a11）的順序檢查，
+     * 回傳第一個錯誤的訊息；全部正確時回傳 null。
+     * 總金額以使用者輸入的原始文字傳入，才能分辨「空白」與「不是整數」。
      */
-    public String validateExpense(String title, String totalAmountInput, Member payer, List<Member> participants,
-                                  String splitType, Map<Member, String> exactAmountInputs) {
+    public String validateExpense(String title, String totalAmountInput, Member payer, List<Member> participants) {
+        if (payer == null) return "請選擇付款人";                                   // 9a1
         if (isBlank(title)) return "費用名稱不能空白";                              // 9a1
-        if (payer == null) return "請選擇付款人";                                   // 9a2
-        if (isBlank(totalAmountInput)) return "請輸入總金額";                       // 9a3
+        if (isBlank(totalAmountInput)) return "請輸入總金額";                       // 9a1
         Integer totalAmount = parseInteger(totalAmountInput);
-        if (totalAmount == null) return "總金額只能輸入整數";                       // 9a9
-        if (totalAmount <= 0) return "總金額必須大於 0";                            // 9a7
+        if (totalAmount == null) return "總金額只能輸入整數";                       // 9a1
+        if (totalAmount <= 0) return "總金額必須大於 0";                            // 9a1
         if (participants.stream().noneMatch(p -> p != payer)) {
-            return "請至少勾選一位付款人以外的分攤成員";                              // 9a5
+            return "請至少勾選一位付款人以外的分攤成員";                              // 9a1
         }
-        if (splitType == null) return "請選擇分攤方式";                             // 9a4
-
-        if (splitType.equals(Expense.EQUAL)) {
-            // 每人分到的金額無條件捨去後是 0 元
-            if (totalAmount < participants.size()) return "金額太小，無法平分，請改用指定金額"; // 9a11
-            return null;
-        }
-
-        for (Member participant : participants) {
-            if (isBlank(exactAmountInputs.get(participant))) return "請輸入每位分攤成員的金額"; // 9a6
-        }
-        int sum = 0;
-        for (Member participant : participants) {
-            Integer amount = parseInteger(exactAmountInputs.get(participant));
-            if (amount == null || amount <= 0) return "每位分攤成員的金額都必須是大於 0的整數"; // 9a10
-            sum += amount;
-        }
-        if (sum != totalAmount) return "每人金額加總需等於總金額";                   // 9a8
+        // 每人分到的金額無條件捨去後是 0 元
+        if (totalAmount < participants.size()) return "金額太小，無法平分，請調高總金額"; // 9a11
         return null;
     }
 
@@ -80,27 +63,17 @@ public class ExpenseService {
     }
 
     /**
-     * UC-01 steps 10–11：計算每人應分攤金額、建立費用與欠款，並由 Group 收錄。
+     * UC-01 steps 9–11：平分計算每人應分攤金額、建立費用與欠款，並由 Group 收錄。
      * 呼叫前必須先通過 validateExpense()（step 9）。
      */
     public Expense addSharedExpense(String groupId, String title, String totalAmountInput, Member payer,
-                                    List<Member> participants, String splitType,
-                                    Map<Member, String> exactAmountInputs) {
+                                    List<Member> participants) {
         int totalAmount = parseInteger(totalAmountInput);
-
-        Map<Member, Integer> shares;
-        if (splitType.equals(Expense.EQUAL)) {
-            shares = calculateEqualShares(totalAmount, payer, participants);
-        } else {
-            shares = new LinkedHashMap<>();
-            for (Member participant : participants) {
-                shares.put(participant, parseInteger(exactAmountInputs.get(participant)));
-            }
-        }
+        Map<Member, Integer> shares = calculateEqualShares(totalAmount, payer, participants);
 
         Group group = findGroup(groupId);
         Expense expense = new Expense(String.format("E%03d", nextExpenseNumber), title.trim(), totalAmount,
-                payer, participants, splitType); // «create»
+                payer, participants); // «create»
         expense.createDebts(shares);   // step 10
         group.addExpense(expense);     // step 11
         nextExpenseNumber++;

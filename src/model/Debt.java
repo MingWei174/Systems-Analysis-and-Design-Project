@@ -7,15 +7,13 @@ public class Debt {
     public static final String PENDING_CONFIRMATION = "PENDING_CONFIRMATION";
     public static final String SETTLED = "SETTLED";
 
-    private final Expense expense;
     private final Member debtor;
     private final Member creditor;
     private final int amount;
     private String status;
 
     /** State-chart T1：由 Expense.createDebts() 建立，初始狀態 UNPAID。 */
-    public Debt(Expense expense, Member debtor, Member creditor, int amount) {
-        this.expense = expense;
+    public Debt(Member debtor, Member creditor, int amount) {
         this.debtor = debtor;
         this.creditor = creditor;
         this.amount = amount;
@@ -44,7 +42,6 @@ public class Debt {
         status = to;
     }
 
-    public Expense getExpense() { return expense; }
     public Member getDebtor() { return debtor; }
     public Member getCreditor() { return creditor; }
     public int getAmount() { return amount; }
