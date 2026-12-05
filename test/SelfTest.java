@@ -8,12 +8,12 @@ import service.ExpenseService;
 
 /** 依底稿測試：平分（無條件捨去、付款人吸收尾數）、例外 9a1／9a2、Debt 狀態轉換。 */
 public class SelfTest {
-    static final Member ALICE = new Member("M1", "Alice", "alice", "1234");
-    static final Member BOB = new Member("M2", "Bob", "bob", "1234");
-    static final Member CAROL = new Member("M3", "Carol", "carol", "1234");
-    static final Member DAVID = new Member("M4", "David", "david", "1234");
-    static final Member EVE = new Member("M5", "Eve", "eve", "1234");
-    static final Member FRANK = new Member("M6", "Frank", "frank", "1234");
+    static final Member ALICE = new Member("M1", "Alice");
+    static final Member BOB = new Member("M2", "Bob");
+    static final Member CAROL = new Member("M3", "Carol");
+    static final Member DAVID = new Member("M4", "David");
+    static final Member EVE = new Member("M5", "Eve");
+    static final Member FRANK = new Member("M6", "Frank");
     static final List<Member> ALL = List.of(ALICE, BOB, CAROL, DAVID, EVE, FRANK);
 
     static Group group;

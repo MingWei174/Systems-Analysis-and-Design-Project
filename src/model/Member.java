@@ -4,20 +4,14 @@ package model;
 public class Member {
     private final String memberId;
     private final String name;
-    private final String username;
-    private final String password;
 
-    public Member(String memberId, String name, String username, String password) {
+    public Member(String memberId, String name) {
         this.memberId = memberId;
         this.name = name;
-        this.username = username;
-        this.password = password;
     }
 
     public String getMemberId() { return memberId; }
     public String getName() { return name; }
-    public String getUsername() { return username; }
-    public String getPassword() { return password; }
 
     /** Swing 下拉選單直接顯示成員姓名。 */
     @Override
