@@ -3,6 +3,7 @@ package ui;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -76,6 +77,8 @@ public class AddExpensePage extends JDialog {
         payerBox.addItem(CHOOSE);
         members.forEach(payerBox::addItem);
         payerBox.addActionListener(e -> refresh());
+        // 和總金額欄位同寬，欄位左右對齊
+        payerBox.setPreferredSize(new Dimension(totalAmountField.getPreferredSize().width, payerBox.getPreferredSize().height));
         addRow(form, row++, "付款人", named(payerBox, "payer"));
 
         // step 6：付款人固定勾選、不能取消
