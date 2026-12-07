@@ -34,8 +34,9 @@ import service.ExpenseService;
 public class AddExpensePage extends JDialog {
     private static final String CHOOSE = "請選擇";
 
-    // AddExpensePage → ExpenseService
+    // AddExpensePage → ExpenseService（關聯）：按儲存時呼叫 validateExpense()、addSharedExpense()
     private final ExpenseService expenseService;
+    // 目前新增費用的群組，由 showExpenseForm(groupId) 記下，儲存時傳給 addSharedExpense()
     private String groupId;
 
     private final JTextField titleField = new JTextField(18);

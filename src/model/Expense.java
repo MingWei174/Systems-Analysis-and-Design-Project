@@ -17,6 +17,7 @@ public class Expense {
     // Expense 1 —— 1..* Debt（組合）
     private final List<Debt> debts = new ArrayList<>();
 
+    /** 由 ExpenseService.addSharedExpense() 建立（«create»）；expenseId 由 ExpenseService 依序產生，createdAt 為建立當下時間。 */
     public Expense(String expenseId, String title, int totalAmount, Member payer,
                    List<Member> participants) {
         this.expenseId = expenseId;

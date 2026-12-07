@@ -35,6 +35,7 @@ public class Debt {
         changeStatus(PENDING_CONFIRMATION, UNPAID);
     }
 
+    /** 目前狀態必須是 from 才能轉成 to；不合法的轉換（例如 SETTLED 後再還款）丟出 IllegalStateException。 */
     private void changeStatus(String from, String to) {
         if (!status.equals(from)) {
             throw new IllegalStateException("Debt is " + status + ", expected " + from);

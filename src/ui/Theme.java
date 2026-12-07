@@ -47,7 +47,6 @@ public final class Theme {
         }
         UIManager.put("Panel.background", BACKGROUND);
         UIManager.put("CheckBox.background", CARD);
-        UIManager.put("RadioButton.background", CARD);
     }
 
     /** 白色卡片，上緣一條深色線。 */
@@ -106,7 +105,7 @@ public final class Theme {
         return button;
     }
 
-    /** 有底色的提示框：預覽、錯誤訊息、成功結果共用。 */
+    /** 有底色的提示框：錯誤訊息、成功結果共用。 */
     public static void paintBox(JComponent box, Color foreground, Color background) {
         box.setOpaque(true);
         box.setForeground(foreground);
